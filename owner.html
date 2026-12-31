@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Owner Desk | Sankalp Study Hub</title>
+<style>:root{color-scheme:light dark;--bg:#faf7f0;--ink:#14213d;--line:#d8cdb4}@media(prefers-color-scheme:dark){:root{--bg:#0d1526;--ink:#f3eee2;--line:#2c3854}}
+body{margin:0;padding:14px;background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif}
+input{font:inherit;padding:8px;background:transparent;color:var(--ink);border:1px solid var(--line);box-sizing:border-box;width:100%}
+button,.b{font:600 14px system-ui;padding:8px 12px;border:0;border-radius:4px;background:#b8933f;color:#10182b;text-decoration:none;display:inline-block;margin:2px;white-space:nowrap}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:1050px}th{background:#101c33;color:#e6cc8a;text-align:left}th,td{border:1px solid var(--line);padding:4px}
+.late{color:#d4373e;font-weight:700}.soon{color:#c77d0a;font-weight:700}</style></head><body>
+<h2>Owner Desk</h2>
+<p>Saved automatically on <b>this phone and browser only</b>. Tap Backup often.</p>
+<p><button id="add">+ Add student</button><button id="backup">Backup (Excel file)</button><button id="restore">Restore backup</button><input type="file" id="file" accept=".csv" hidden></p>
+<input id="find" placeholder="Search name or phone"><p id="msg" role="status"></p>
+<div class="wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Payment date</th><th>Due date</th><th>Days left</th><th>Actions</th></tr></thead><tbody id="body"></tbody></table></div>
+<script>
+const $=i=>document.getElementById(i),KEY='sankalp-students',F=['name','phone','email','paid'];
+let list=[],canSave=true;
+try{list=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){canSave=false;$('msg').textContent='This browser cannot open the saved data. Do not use private mode.'}
+function save(){if(!canSave)return;try{localStorage.setItem(KEY,JSON.stringify(list));$('msg').textContent='Saved. '+list.length+' students / 101 seats'}catch(e){$('msg').textContent='Could not save!'}}
+const today=()=>new Date().toLocaleDateString('en-CA');
+function due(p){if(!/^\d{4}-\d\d-\d\d$/.test(p))return'';const[y,m,d]=p.split('-').map(Number),last=new Date(Date.UTC(y,m+1,0)).getUTCDate();return new Date(Date.UTC(y,m,Math.min(d,last))).toISOString().slice(0,10)}
+const left=p=>p?Math.round((Date.parse(due(p))-Date.parse(today()))/864e5):null;
+function row(s){const tr=document.createElement('tr'),td=()=>tr.appendChild(document.createElement('td')),ins={};
+F.forEach((k,i)=>{const e=ins[k]=td().appendChild(document.createElement('input'));e.type=['text','tel','email','date'][i];e.value=s[k]||'';e.setAttribute('aria-label',k);e.style.minWidth=['130px','120px','170px','140px'][i];e.oninput=()=>{s[k]=e.value;save();calc()}});
+const d=td(),l=td(),a=td();
+function calc(){const n=left(s.paid);d.textContent=due(s.paid);l.textContent=n===null?'':n<0?'Overdue '+-n+' days':n+' days';l.className=n===null?'':n<0?'late':n<=3?'soon':''}
+const btn=(t,fn)=>{const b=a.appendChild(document.createElement('button'));b.textContent=t;b.onclick=fn};
+const text=()=>'Dear '+s.name+', your Sankalp Study Hub fee is due on '+due(s.paid)+'. Please pay on time.\nप्रिय '+s.name+', तुमची अभ्यासिका फी '+due(s.paid)+' रोजी देय आहे.';
+const ready=()=>{if(s.paid)return true;alert('Add the payment date first.');return false};
+btn('Paid today',()=>{if(!confirm('Mark '+(s.name||'this student')+' as paid today?'))return;s.paid=ins.paid.value=today();save();calc()});
+btn('WhatsApp',()=>{const p=String(s.phone||'').replace(/\D/g,'').slice(-10);if(p.length!==10)return alert('Add a 10-digit phone number.');if(ready())window.open('https://wa.me/91'+p+'?text='+encodeURIComponent(text()))});
+btn('Email',()=>{if(!s.email)return alert('Add an email first.');if(ready())location.href='mailto:'+encodeURIComponent(s.email)+'?subject='+encodeURIComponent('Fee reminder: Sankalp Study Hub')+'&body='+encodeURIComponent(text())});
+btn('Delete',()=>{if(confirm('Delete '+(s.name||'this row')+'?')){list.splice(list.indexOf(s),1);save();draw()}});
+calc();return tr}
+function draw(){const q=$('find').value.toLowerCase(),n=s=>left(s.paid)??9999;
+$('body').replaceChildren(...list.filter(s=>((s.name||'')+(s.phone||'')).toLowerCase().includes(q)).sort((a,b)=>n(a)-n(b)).map(row))}
+$('add').onclick=()=>{$('find').value='';const s={};list.push(s);save();$('body').prepend(row(s))};
+$('find').oninput=draw;
+$('backup').onclick=()=>{const cell=v=>{v=String(v||'');if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
+const csv='\ufeffName,Phone,Email,Payment date,Due date\n'+list.map(s=>[...F.map(k=>s[k]),due(s.paid)].map(cell).join(',')).join('\n');
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='students-'+today()+'.csv';a.click()};
+function parse(t){return t.replace(/^\ufeff/,'').split(/\r?\n/).filter(x=>x.trim()).slice(1).map(line=>{const c=(line.match(/("(?:[^"]|"")*"|[^,]*)(,|$)/g)||[]).map(v=>v.replace(/,$/,'').replace(/^"|"$/g,'').replace(/""/g,'"'));return{name:c[0],phone:c[1],email:c[2],paid:c[3]}})}
+$('restore').onclick=()=>$('file').click();
+$('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;const rows=parse(await f.text());$('file').value='';if(rows.length&&confirm('Replace the sheet with '+rows.length+' students from this file?')){list=rows;save();draw()}};
+draw();save();
+</script></body></html>
