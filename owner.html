@@ -7,10 +7,13 @@ button,.b{font:600 14px system-ui;padding:8px 12px;border:0;border-radius:4px;ba
 .wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:1050px}th{background:#101c33;color:#e6cc8a;text-align:left}th,td{border:1px solid var(--line);padding:4px}
 .late{color:#d4373e;font-weight:700}.soon{color:#c77d0a;font-weight:700}</style></head><body>
 <h2>Owner Desk</h2>
+<div id="lock"><p id="lt">Enter your password</p><input id="pw" type="password" style="max-width:280px"> <button id="go">Open</button><p id="lm" role="status"></p></div>
+<div id="desk" hidden>
 <p>Saved automatically on <b>this phone and browser only</b>. Tap Backup often.</p>
 <p><button id="add">+ Add student</button><button id="backup">Backup (Excel file)</button><button id="restore">Restore backup</button><input type="file" id="file" accept=".csv" hidden></p>
 <input id="find" placeholder="Search name or phone"><p id="msg" role="status"></p>
 <div class="wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Payment date</th><th>Due date</th><th>Days left</th><th>Actions</th></tr></thead><tbody id="body"></tbody></table></div>
+</div>
 <script>
 const $=i=>document.getElementById(i),KEY='sankalp-students',F=['name','phone','email','paid'];
 let list=[],canSave=true;
@@ -42,4 +45,10 @@ function parse(t){return t.replace(/^\ufeff/,'').split(/\r?\n/).filter(x=>x.trim
 $('restore').onclick=()=>$('file').click();
 $('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;const rows=parse(await f.text());$('file').value='';if(rows.length&&confirm('Replace the sheet with '+rows.length+' students from this file?')){list=rows;save();draw()}};
 draw();save();
+const PK='sankalp-owner-lock';let stored=null;
+try{stored=localStorage.getItem(PK)}catch(e){}
+if(!stored)$('lt').textContent='Create a password (6 characters or more)';
+const hash=async v=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+$('go').onclick=async()=>{const v=$('pw').value;if(!stored){if(v.length<6)return $('lm').textContent='Use at least 6 characters.';stored=await hash(v);try{localStorage.setItem(PK,stored)}catch(e){}}else if(await hash(v)!==stored)return $('lm').textContent='Wrong password';$('pw').value='';$('lock').hidden=true;$('desk').hidden=false};
+$('pw').onkeydown=e=>{if(e.key==='Enter')$('go').click()};
 </script></body></html>
